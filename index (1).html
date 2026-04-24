@@ -1,0 +1,103 @@
+import React, { useState } from 'react';
+import { Mic, Loader2 } from 'lucide-react';
+import { motion } from 'framer-motion';
+
+interface AIPublishBoxProps {
+  onPublish?: (content: string) => void;
+}
+
+export function AIPublishBox({ onPublish }: AIPublishBoxProps) {
+  const [isListening, setIsListening] = useState(false);
+  const [inputText, setInputText] = useState('');
+  const [aiProcessing, setAiProcessing] = useState(false);
+
+  const handleVoiceInput = () => {
+    if (!('webkitSpeechRecognition' in window)) {
+      alert('您的浏览器不支持语音输入');
+      return;
+    }
+
+    const recognition = new (window as any).webkitSpeechRecognition();
+    recognition.lang = 'zh-CN';
+    recognition.continuous = false;
+    recognition.interimResults = false;
+
+    recognition.onstart = () => setIsListening(true);
+    recognition.onend = () => setIsListening(false);
+
+    recognition.onresult = (event: any) => {
+      const transcript = event.results[0][0].transcript;
+      setInputText(transcript);
+      simulateAIProcess(transcript);
+    };
+
+    recognition.start();
+  };
+
+  const simulateAIProcess = (text: string) => {
+    setAiProcessing(true);
+    setTimeout(() => {
+      setAiProcessing(false);
+      if (onPublish) {
+        onPublish(text);
+      }
+    }, 1500);
+  };
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      className="mx-4 my-6"
+    >
+      <div className="bg-white rounded-2xl shadow-lg p-6 border-2 border-[#38BDF8]/30">
+        <div className="text-center mb-4">
+          <span className="inline-block px-3 py-1 bg-[#0369A1]/10 text-[#0369A1] rounded-full text-sm font-medium">
+            AI智能助手
+          </span>
+        </div>
+
+        <div
+          onClick={handleVoiceInput}
+          className="relative bg-gradient-to-r from-[#F0F9FF] to-[#E0F2FE] rounded-xl p-6 cursor-pointer transition-all duration-200 hover:shadow-md min-h-[120px] flex flex-col items-center justify-center"
+        >
+          {aiProcessing ? (
+            <div className="flex flex-col items-center">
+              <Loader2 className="w-8 h-8 text-[#0369A1] animate-spin mb-2" />
+              <span className="text-[#0C4A6E] text-lg">AI正在理解您的需求...</span>
+            </div>
+          ) : isListening ? (
+            <div className="flex flex-col items-center">
+              <div className="w-12 h-12 bg-red-500 rounded-full flex items-center justify-center animate-pulse mb-2">
+                <Mic className="w-6 h-6 text-white" />
+              </div>
+              <span className="text-red-500 text-lg font-medium">正在聆听...</span>
+            </div>
+          ) : inputText ? (
+            <div className="text-center">
+              <p className="text-[#0C4A6E] text-lg mb-2">{inputText}</p>
+              <span className="text-[#0369A1] text-sm">点击重新输入</span>
+            </div>
+          ) : (
+            <>
+              <Mic className="w-10 h-10 text-[#0369A1] mb-3" />
+              <p className="text-[#0C4A6E] text-lg font-medium text-center">
+                说句话，AI帮您写成完整订单...
+              </p>
+              <p className="text-[#64748B] text-sm mt-2">点击开始语音输入</p>
+            </>
+          )}
+        </div>
+
+        <div className="mt-4 flex gap-3">
+          <button
+            onClick={() => onPublish?.(inputText || '助洁服务')}
+            className="flex-1 bg-[#22C55E] text-white py-3 px-6 rounded-xl font-medium text-lg transition-all duration-200 hover:bg-[#16A34A] active:scale-95 min-h-[48px]"
+          >
+            发布订单
+          </button>
+        </div>
+      </div>
+    </motion.div>
+  );
+}

@@ -1,0 +1,156 @@
+import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { motion } from 'framer-motion';
+import { Activity, MapPin, AlertTriangle, MessageSquare, Phone, ChevronRight, ShieldCheck } from 'lucide-react';
+import { supabase } from '../supabase/client';
+
+interface Merchant {
+  id: string;
+  name: string;
+  category: string;
+  address: string;
+  rating: number;
+  is_verified: boolean;
+}
+
+interface DeviceStatus {
+  device_type: string;
+  status: 'normal' | 'warning' | 'critical';
+  last_reading: any;
+}
+
+export function SmartCare() {
+  const navigate = useNavigate();
+  const [merchants, setMerchants] = useState<Merchant[]>([]);
+  const [devices, setDevices] = useState<DeviceStatus[]>([]);
+  const [healthSummary, setHealthSummary] = useState<any>(null);
+
+  useEffect(() => {
+    fetchData();
+  }, []);
+
+  async function fetchData() {
+    // 获取爱心商户
+    const { data: mData } = await supabase
+      .from('merchants')
+      .select('*')
+      .limit(5);
+    if (mData) setMerchants(mData);
+
+    // 模拟设备状态（实际应从 device_monitoring 表读取）
+    setDevices([
+      { device_type: '门磁传感器', status: 'normal', last_reading: { last_open: '2小时前' } },
+      { device_type: '智能水表', status: 'warning', last_reading: { usage: '连续12小时无读数' } }
+    ]);
+
+    // 获取健康摘要
+    const { data: { user } } = await supabase.auth.getUser();
+    if (user) {
+      const { data } = await supabase
+        .from('health_records')
+        .select('*')
+        .eq('user_id', user.id)
+        .limit(1);
+      if (data && data.length > 0) setHealthSummary(data[0]);
+    }
+  }
+
+  return (
+    <div className="min-h-screen bg-[#F0F9FF] p-4 space-y-6">
+      <h1 className="text-2xl font-bold text-[#0C4A6E]">智慧养老看板</h1>
+
+      {/* 主动预警模块 */}
+      <section className="bg-white rounded-2xl p-4 shadow-sm">
+        <div className="flex items-center gap-2 mb-4">
+          <AlertTriangle className="w-6 h-6 text-red-500" />
+          <h2 className="text-lg font-semibold text-[#0C4A6E]">智能设备预警</h2>
+        </div>
+        <div className="space-y-3">
+          {devices.map((dev, idx) => (
+            <div key={idx} className={`p-3 rounded-xl border-l-4 ${
+              dev.status === 'normal' ? 'border-green-500 bg-green-50' : 
+              dev.status === 'warning' ? 'border-amber-500 bg-amber-50' : 'border-red-500 bg-red-50'
+            }`}>
+              <div className="flex justify-between items-center">
+                <span className="font-medium text-[#0C4A6E]">{dev.device_type}</span>
+                <span className={`text-xs px-2 py-1 rounded-full ${
+                  dev.status === 'normal' ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700'
+                }`}>
+                  {dev.status === 'normal' ? '正常' : '异常提醒'}
+                </span>
+              </div>
+              <p className="text-sm text-gray-500 mt-1">
+                {dev.last_reading.last_open || dev.last_reading.usage}
+              </p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* 健康档案摘要 */}
+      <section className="bg-white rounded-2xl p-4 shadow-sm">
+        <div className="flex items-center gap-2 mb-4">
+          <Activity className="w-6 h-6 text-[#0369A1]" />
+          <h2 className="text-lg font-semibold text-[#0C4A6E]">健康档案</h2>
+        </div>
+        {healthSummary ? (
+          <div className="p-3 bg-[#F0F9FF] rounded-xl">
+            <p className="text-[#0C4A6E]"><strong>主要关注：</strong>{healthSummary.condition_type}</p>
+            <p className="text-sm text-gray-500 mt-1">更新于：{new Date(healthSummary.last_updated).toLocaleDateString()}</p>
+          </div>
+        ) : (
+          <button 
+            onClick={() => navigate('/profile')}
+            className="w-full py-3 border-2 border-dashed border-gray-300 rounded-xl text-gray-500"
+          >
+            点击完善健康信息
+          </button>
+        )}
+      </section>
+
+      {/* 爱心商户地图 */}
+      <section className="bg-white rounded-2xl p-4 shadow-sm">
+        <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center gap-2">
+            <MapPin className="w-6 h-6 text-[#22C55E]" />
+            <h2 className="text-lg font-semibold text-[#0C4A6E]">附近爱心商户</h2>
+          </div>
+          <button className="text-sm text-[#0369A1]">查看全部</button>
+        </div>
+        <div className="space-y-3">
+          {merchants.map(m => (
+            <div key={m.id} className="flex items-center justify-between p-3 border border-gray-100 rounded-xl">
+              <div>
+                <div className="flex items-center gap-2">
+                  <h3 className="font-medium text-[#0C4A6E]">{m.name}</h3>
+                  {m.is_verified && <ShieldCheck className="w-4 h-4 text-blue-500" />}
+                </div>
+                <p className="text-xs text-gray-500">{m.category} · {m.address}</p>
+              </div>
+              <button className="p-2 bg-green-50 text-green-600 rounded-full">
+                <Phone className="w-4 h-4" />
+              </button>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* 银发顾问入口 */}
+      <button 
+        onClick={() => navigate('/consultation')}
+        className="w-full bg-gradient-to-r from-[#0369A1] to-[#0EA5E9] text-white p-4 rounded-2xl flex items-center justify-between shadow-lg"
+      >
+        <div className="flex items-center gap-3">
+          <div className="p-2 bg-white/20 rounded-full">
+            <MessageSquare className="w-6 h-6" />
+          </div>
+          <div className="text-left">
+            <h3 className="font-semibold">银发顾问在线</h3>
+            <p className="text-xs text-white/80">政策解读与服务定制</p>
+          </div>
+        </div>
+        <ChevronRight className="w-6 h-6" />
+      </button>
+    </div>
+  );
+}
